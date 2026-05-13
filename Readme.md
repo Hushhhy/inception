@@ -1,237 +1,190 @@
-# Inception
+﻿# Inception
 
 *This project has been created as part of the 42 curriculum by acarpent.*
 
 <p align="center">
-  <img src="assets/inceptione.png" alt="Badge">
+  <img src="assets/badge.png" alt="Badge">
 </p>
 
-A Docker-based infrastructure project that sets up a complete WordPress environment with NGINX and MariaDB, all containerized and orchestrated using Docker Compose.
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-Completed-brightgreen" alt="Status">
+  <img src="https://img.shields.io/badge/Platform-Docker-blue" alt="Platform">
+</p>
 
-## Description
+---
 
-Inception is a system administration and DevOps project that demonstrates containerization concepts using Docker. The project creates a small infrastructure composed of different services, each running in its own dedicated container:
+## 📋 Description
 
-- **NGINX**: Web server with TLS encryption
-- **WordPress + PHP-FPM**: Content management system
-- **MariaDB**: Database management system
+Inception is a Docker infrastructure project that demonstrates system administration and container orchestration skills. The stack is composed of three dedicated services:
 
-The infrastructure is designed following best practices, with services running in separate containers, using Docker networks for communication, and persistent volumes for data storage.
+- **NGINX**: HTTPS reverse proxy serving TLS traffic on port `443`
+- **WordPress + PHP-FPM**: CMS application running in a dedicated container
+- **MariaDB**: Database service running in a dedicated container
 
-## Instructions
+The goal is to build each service from scratch using Dockerfiles, connect them on a Docker bridge network, and persist data with Docker volumes mounted to host directories.
+
+## 🛠️ Instructions
 
 ### Prerequisites
 
 - Docker
 - Docker Compose
 - Make
-- Root/sudo access (for volume creation)
+- Root/sudo access for local volume directory creation
 
-### Installation & Execution
+### Setup
 
 1. Clone the repository:
-```sh
+```bash
 git clone <repository-url>
 cd Inception
 ```
 
-2. Configure environment variables:
-   - Edit [`srcs/.env`](srcs/.env) with your desired configuration
-   - Update `DOMAIN_NAME` to match your setup
-   - Modify passwords and credentials as needed
+2. Create and configure `srcs/.env` with your environment values.
+   - The project expects a `DOMAIN_NAME` entry and database credentials.
+   - Do not commit sensitive values to Git.
 
-3. Add domain to `/etc/hosts`:
-```sh
+3. Add the local hostname to `/etc/hosts`:
+```bash
 echo "127.0.0.1 acarpent.42.fr" | sudo tee -a /etc/hosts
 ```
 
-4. Build and start the infrastructure:
-```sh
+4. Build and launch the stack:
+```bash
 make
 ```
 
-### Available Commands
+### Available commands
 
-- `make` or `make all`: Build images and start containers
-- `make build`: Build Docker images and create volume directories
-- `make up`: Start containers
-- `make down`: Stop containers
-- `make clean`: Stop containers and remove Docker cache
-- `make fclean`: Complete cleanup including persistent data
-- `make re`: Full rebuild (fclean + all)
+- `make` or `make all` : Initialize volumes and start containers
+- `make down` : Stop containers and remove the network
+- `make re` : Rebuild the full stack from scratch
+- `make clean` : Stop containers and remove images
+- `make fclean` : Remove containers, images, and host volume data
+- `make logs` : Follow service logs
 
-### Accessing the Services
+### Access
 
-Once running, access WordPress at: `https://acarpent.42.fr`
+Open the site in a browser at:
 
-Default credentials (as per [`.env`](srcs/.env)):
-- Admin: `god` / `12345`
-- User: `acarpent` / `12345`
+`https://acarpent.42.fr`
 
-## Project Architecture
+> If you reuse this repository, replace `acarpent` with your own 42 login.
 
-### Container Structure
+## 📦 Project architecture
 
-#### NGINX ([`srcs/requirements/nginx/`](srcs/requirements/nginx/))
-- Base image: Debian Bookworm
-- Listens on port 443 (HTTPS only)
-- Self-signed SSL certificate generated at build time
-- Acts as reverse proxy to WordPress/PHP-FPM
-- Configuration: [`nginx.conf`](srcs/requirements/nginx/conf/nginx.conf)
+### Services
 
-#### WordPress ([`srcs/requirements/wordpress/`](srcs/requirements/wordpress/))
-- Base image: Debian Bookworm
-- PHP 8.2 with PHP-FPM
-- WordPress 6.0 (French version)
-- WP-CLI for automated configuration
-- Listens on port 9000 (FastCGI)
-- Auto-configuration script: [`auto_config.sh`](srcs/requirements/wordpress/tools/auto_config.sh)
+#### `nginx`
+- Build context: `srcs/requirements/nginx`
+- Base image: `debian:bookworm`
+- Exposes: `443` only
+- Uses TLS certificates generated at build time
+- Acts as the only public entry point to the stack
 
-#### MariaDB ([`srcs/requirements/mariadb/`](srcs/requirements/mariadb/))
-- Base image: Debian Bookworm
-- MariaDB server
-- Listens on port 3306
-- Initialization script: [`mariadb.sh`](srcs/requirements/mariadb/tools/mariadb.sh)
-- Configuration: [`50-server.conf`](srcs/requirements/mariadb/conf/50-server.conf)
+#### `wordpress`
+- Build context: `srcs/requirements/wordpress`
+- Base image: `debian:bookworm`
+- Runs PHP-FPM to serve WordPress
+- Connects to MariaDB over the Docker network
 
-### Docker Concepts
+#### `mariadb`
+- Build context: `srcs/requirements/mariadb`
+- Base image: `debian:bookworm`
+- Stores data in a Docker-managed named volume
+- Initializes the database at startup
 
-#### Virtual Machines vs Docker
+### Persistent data
 
-| Aspect | Virtual Machines | Docker Containers |
-|--------|-----------------|-------------------|
-| **Virtualization** | Hardware-level (hypervisor) | OS-level (kernel) |
-| **Size** | GB (full OS) | MB (app + dependencies) |
-| **Startup Time** | Minutes | Seconds |
-| **Resource Usage** | High overhead | Minimal overhead |
-| **Isolation** | Complete isolation | Process isolation |
-| **Use Case** | Multiple OS, high security | Microservices, scalability |
+The stack uses named volumes with bind-mounted host directories:
 
-**Design Choice**: Docker was chosen for this project because:
-- Lighter resource footprint
-- Faster deployment and iteration
-- Better suited for microservices architecture
-- Easier reproducibility across environments
+- Host path: `/home/acarpent/data/mysql`
+- Host path: `/home/acarpent/data/wordpress`
 
-#### Secrets vs Environment Variables
+This keeps database and WordPress data persistent even when containers are recreated.
 
-| Aspect | Environment Variables | Docker Secrets |
-|--------|----------------------|----------------|
-| **Storage** | Plain text in containers | Encrypted at rest |
-| **Visibility** | `docker inspect` shows them | Only available in container filesystem |
-| **Rotation** | Requires container restart | Can be updated without restart |
-| **Security** | Lower (visible in process list) | Higher (mounted as tmpfs) |
+### Network
 
-**Design Choice**: This project uses environment variables via [`.env`](srcs/.env) file because:
-- Simpler implementation for educational purposes
-- Sufficient for local development environment
-- The [`mariadb.sh`](srcs/requirements/mariadb/tools/mariadb.sh) script includes support for Docker secrets (for production scenarios)
+All services are connected through a dedicated Docker bridge network named `inception`. Only the NGINX container is exposed to the host, which limits service exposure and improves isolation.
 
-#### Docker Network vs Host Network
+## 📚 Technical choices
 
-| Aspect | Docker Network | Host Network |
-|--------|---------------|--------------|
-| **Isolation** | Network isolated | Shares host network stack |
-| **Port Mapping** | Required | Direct access to host ports |
-| **Security** | Better (isolated) | Lower (exposed to host) |
-| **DNS** | Container name resolution | Manual configuration |
+### Virtual Machines vs Docker
 
-**Design Choice**: Custom Docker network (`inception`) is used because:
-- Services can communicate using container names (e.g., `mariadb:3306`)
-- Better security through network isolation
-- Controlled port exposure (only NGINX port 443 is exposed)
+Docker is used instead of a full VM because it provides:
+- faster startup times
+- lower resource overhead
+- easier service isolation
+- simplified dependency management
 
-#### Docker Volumes vs Bind Mounts
+A VM would be heavier and unnecessary for this multi-container web stack.
 
-| Aspect | Docker Volumes | Bind Mounts |
-|--------|---------------|-------------|
-| **Management** | Managed by Docker | Direct host path |
-| **Portability** | More portable | Tied to host filesystem |
-| **Permissions** | Docker handles | Host permissions apply |
-| **Backup** | Easier with Docker tools | Standard filesystem tools |
+### Secrets vs Environment Variables
 
-**Design Choice**: Bind mounts are used (as per [`docker-compose.yml`](srcs/docker-compose.yml)) because:
-- Explicit data location (`/home/acarpent/data/`)
-- Easier access for backup and inspection
-- Project requirement to store data in specific host paths
-- Better control over data persistence
+Environment variables are used via `srcs/.env` for local configuration and reproducibility.
 
-### Data Flow
+- `ENV` values are easy to manage for local development
+- secrets should still be kept out of Git
+- Docker secrets are the preferred production option
 
-1. Client connects to NGINX on port 443 (HTTPS)
-2. NGINX forwards PHP requests to WordPress container via FastCGI (port 9000)
-3. WordPress communicates with MariaDB on port 3306
-4. All services communicate through the `inception` network
-5. Data persists in bind-mounted volumes
+### Docker Network vs Host Network
 
-## Resources
+A custom Docker network is used because it provides:
+- service name resolution
+- isolated communication between containers
+- restricted external exposure
 
-### Documentation
-- [Docker Documentation](https://docs.docker.com/)
-- [Docker Compose Documentation](https://docs.docker.com/compose/)
-- [NGINX Documentation](https://nginx.org/en/docs/)
-- [WordPress CLI Documentation](https://wp-cli.org/)
-- [MariaDB Documentation](https://mariadb.com/kb/en/documentation/)
+Using host networking would expose all service ports directly on the host and reduce isolation.
 
-### Tutorials
-- [Docker for Beginners](https://docker-curriculum.com/)
-- [Docker Networking Guide](https://docs.docker.com/network/)
-- [PHP-FPM Configuration](https://www.php.net/manual/en/install.fpm.php)
+### Docker Volumes vs Bind Mounts
 
-### AI Usage
+This project uses Docker named volumes with host bind paths to satisfy the requirement of storing data in `/home/acarpent/data`.
 
-AI (GitHub Copilot) was used for:
-- **Script optimization**: Improving the error handling in [`mariadb.sh`](srcs/requirements/mariadb/tools/mariadb.sh) and [`auto_config.sh`](srcs/requirements/wordpress/tools/auto_config.sh)
-- **Configuration suggestions**: NGINX and PHP-FPM configuration parameters
-- **Documentation**: Generating initial README structure and Docker concept comparisons
-- **Debugging**: Troubleshooting container networking and volume permission issues
+- Named volumes are managed by Docker
+- Host bind paths give explicit storage locations
+- This keeps data persistent and accessible on the host filesystem
 
-AI was **not** used for:
-- Core architectural decisions
-- Dockerfile construction
-- Docker Compose orchestration design
-- Security considerations (SSL, passwords, network isolation)
+## 📁 Project structure
 
-## Technical Choices
-
-### Security
-- TLS 1.2/1.3 only (configured in [`nginx.conf`](srcs/requirements/nginx/conf/nginx.conf))
-- MariaDB bound to Docker network only (not exposed to host)
-- Separate unprivileged users for each service
-- Environment variables for sensitive data (ready for secrets migration)
-
-### Performance
-- PHP-FPM dynamic process manager (configured in [`www.conf`](srcs/requirements/wordpress/conf/www.conf))
-- NGINX as reverse proxy for static file serving
-- Persistent volumes for database and WordPress files
-
-### Maintainability
-- Single source of truth for configuration ([`.env`](srcs/.env))
-- Automated setup scripts
-- Idempotent initialization (safe to restart)
-- Clear separation of concerns (one service per container)
-
-## Troubleshooting
-
-### Containers won't start
-```sh
-docker-compose -f srcs/docker-compose.yml logs
+```
+Inception/
+├── Makefile
+├── Readme.md
+├── DEV_DOC.md
+├── USER_DOC.md
+├── assets/
+│   └── inceptione.png
+└── srcs/
+    ├── docker-compose.yml
+    └── requirements/
+        ├── mariadb/
+        │   ├── Dockerfile
+        │   ├── conf/
+        │   └── tools/
+        ├── nginx/
+        │   ├── Dockerfile
+        │   ├── conf/
+        │   └── tools/
+        └── wordpress/
+            ├── Dockerfile
+            ├── conf/
+            └── tools/
 ```
 
-### Permission issues
-```sh
-sudo chown -R $(whoami) /home/$(whoami)/data/
-```
+## 🔐 Resources
 
-### WordPress shows database connection error
-- Check MariaDB is running: `docker ps`
-- Verify environment variables in [`.env`](srcs/.env)
-- Check logs: `docker logs mariadb`
+- [Docker Docs](https://docs.docker.com/)
+- [Docker Compose Docs](https://docs.docker.com/compose/)
+- [NGINX Docs](https://nginx.org/en/docs/)
+- [MariaDB Docs](https://mariadb.com/kb/en/documentation/)
+- [WordPress Docs](https://wordpress.org/support/)
 
-### SSL certificate errors
-- Browser will show warning for self-signed certificate (this is expected)
-- Add exception in browser to proceed
+## 🤖 AI usage
 
-## License
+AI was used only for README structure, wording, and project documentation guidance.
 
-This project is part of the 42 School curriculum and is intended for educational purposes.
+AI was not used to build the Docker images, write the service Dockerfiles, or configure the stack logic.
+
+---
+
+*Last updated: May 2026*
